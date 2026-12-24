@@ -1,6 +1,5 @@
 use std::sync::Arc;
 use std::time::Duration;
-use std::process::Command;
 
 use crate::state::AppState;
 
@@ -38,14 +37,6 @@ pub fn update_tray_icon(state: &Arc<AppState>, speaking: bool) {
     }
 }
 
-/// Speak text using macOS say command with rate
-pub fn speak_text(text: &str, voice: &str, rate: u32) {
-    let _ = Command::new("say")
-        .args(["-v", voice, "-r", &rate.to_string(), text])
-        .spawn()
-        .and_then(|mut child| child.wait());
-}
-
 /// Process voice queue in a background thread
 pub fn process_queue(state: Arc<AppState>) {
     std::thread::spawn(move || {
@@ -69,12 +60,18 @@ pub fn process_queue(state: Arc<AppState>) {
                 }
                 update_tray_icon(&state, true);
 
-                speak_text(&entry.text, &entry.voice, entry.rate);
+                let queued_at = entry.timestamp.timestamp_millis().max(0) as u64;
+                let whole = crate::voice::speak(&entry.text, &entry.voice, entry.rate, entry.id, queued_at);
 
+                let mut more = false;
                 if let Ok(mut timeline) = state.timeline.lock() {
                     if let Some(e) = timeline.iter_mut().find(|e| e.id == entry.id) {
-                        e.status = "done".to_string();
+                        e.status = if whole { "done" } else { "cut" }.to_string();
                     }
+                    more = timeline.iter().any(|e| e.status == "queued");
+                }
+                if !more {
+                    crate::voice::unmute();
                 }
                 if let Ok(mut is_speaking) = state.is_speaking.lock() {
                     *is_speaking = false;

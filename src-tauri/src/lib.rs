@@ -13,6 +13,7 @@ mod state;
 mod mqtt;
 mod http;
 mod tray;
+mod voice;
 
 pub use config::{MqttConfig, load_mqtt_config, save_mqtt_config_to_file};
 pub use state::{AppState, VoiceEntry, SpeakRequest, SpeakResponse};
@@ -106,8 +107,8 @@ fn test_voice(state: tauri::State<'_, Arc<AppState>>) {
         timeline.push_back(VoiceEntry {
             id,
             timestamp: Utc::now(),
-            text: "Hello! Voice Tray is working.".to_string(),
-            voice: "Samantha".to_string(),
+            text: "สวัสดีครับ Voice Tray ใช้งานได้".to_string(),
+            voice: voice::DEFAULT_VOICE.to_string(),
             rate: 175,
             agent: Some("Test".to_string()),
             status: "queued".to_string(),
@@ -162,6 +163,7 @@ pub fn run() {
     let state_mqtt = state.clone();
 
     // Start voice queue processor
+    voice::listen_interrupts(state.clone());
     tray::process_queue(state_queue);
 
     // Start HTTP server in background

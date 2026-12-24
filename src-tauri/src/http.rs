@@ -27,6 +27,7 @@ pre{background:#222;padding:15px;border-radius:8px;overflow-x:auto}.note{color:#
 <h2>HTTP API</h2>
 <ul>
 <li><code>POST /speak</code> - Queue text for speech</li>
+<li><code>POST /stop</code> - Stop the line playing now, skip the queue</li>
 <li><code>GET /timeline</code> - Get speech queue</li>
 <li><code>GET /status</code> - Get server status (includes MQTT state)</li>
 </ul>
@@ -43,7 +44,7 @@ pre{background:#222;padding:15px;border-radius:8px;overflow-x:auto}.note{color:#
 <h2>Payload</h2>
 <pre>{
   "text": "Hello!",        // required
-  "voice": "Samantha",     // optional (default: Samantha)
+  "voice": "th-TH-NiwatNeural", // optional; *Neural = Edge TTS, else macOS say
   "rate": 220,             // optional (words per minute)
   "agent": "my-agent"      // optional (shows in timeline)
 }</pre>
@@ -58,7 +59,7 @@ pre{background:#222;padding:15px;border-radius:8px;overflow-x:auto}.note{color:#
                 })
                 .unwrap_or(0);
 
-            let voice = req.voice.unwrap_or_else(|| "Samantha".to_string());
+            let voice = req.voice.unwrap_or_else(|| crate::voice::DEFAULT_VOICE.to_string());
             let rate = req.rate.unwrap_or(220);
 
             let entry = VoiceEntry {
@@ -79,6 +80,10 @@ pre{background:#222;padding:15px;border-radius:8px;overflow-x:auto}.note{color:#
             }
 
             Json(SpeakResponse { id, status: "queued".to_string() })
+        }))
+        .route("/stop", post(|State(state): State<Arc<AppState>>| async move {
+            let skipped = crate::voice::stop(&state);
+            Json(serde_json::json!({ "stopped": true, "skipped": skipped }))
         }))
         .route("/timeline", get(|State(state): State<Arc<AppState>>| async move {
             let entries = state.timeline.lock()

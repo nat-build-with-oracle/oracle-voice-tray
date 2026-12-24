@@ -111,7 +111,7 @@ async fn run_mqtt_session(state: &Arc<AppState>, config: &MqttConfig) {
                                 })
                                 .unwrap_or(0);
 
-                            let voice = req.voice.unwrap_or_else(|| "Samantha".to_string());
+                            let voice = req.voice.unwrap_or_else(|| crate::voice::DEFAULT_VOICE.to_string());
                             let rate = req.rate.unwrap_or(220);
 
                             let entry = VoiceEntry {
